@@ -9,6 +9,8 @@
 import {
   type CanonicalItemType,
   type CanonicalRequestType,
+  DEFAULT_MODEL_BY_PROVIDER,
+  MODEL_OPTIONS_BY_PROVIDER,
   type ProviderEvent,
   type ProviderRuntimeEvent,
   type ProviderUserInputAnswers,
@@ -1511,6 +1513,15 @@ const makeCodexAdapter = (options?: CodexAdapterLiveOptions) =>
       capabilities: {
         sessionModelSwitch: "in-session",
       },
+      getCatalog: () =>
+        Effect.succeed({
+          provider: PROVIDER,
+          defaultModel: DEFAULT_MODEL_BY_PROVIDER.codex,
+          models: MODEL_OPTIONS_BY_PROVIDER.codex.map((option) => ({
+            slug: option.slug,
+            name: option.name,
+          })),
+        }),
       startSession,
       sendTurn,
       interruptTurn,

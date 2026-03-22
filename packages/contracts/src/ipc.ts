@@ -24,7 +24,7 @@ import type {
   ProjectWriteFileInput,
   ProjectWriteFileResult,
 } from "./project";
-import type { ServerConfig } from "./server";
+import type { ServerConfig, ServerProviderCatalogs } from "./server";
 import type {
   TerminalClearInput,
   TerminalCloseInput,
@@ -44,6 +44,7 @@ import type {
   OrchestrationGetTurnDiffResult,
   OrchestrationEvent,
   OrchestrationReadModel,
+  ProviderStartOptions,
 } from "./orchestration";
 import { EditorId } from "./editor";
 
@@ -158,6 +159,9 @@ export interface NativeApi {
   };
   server: {
     getConfig: () => Promise<ServerConfig>;
+    getProviderCatalogs: (input?: {
+      providerOptions?: ProviderStartOptions;
+    }) => Promise<ServerProviderCatalogs>;
     upsertKeybinding: (input: ServerUpsertKeybindingInput) => Promise<ServerUpsertKeybindingResult>;
   };
   orchestration: {

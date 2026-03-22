@@ -198,6 +198,7 @@ describe("inferProviderForModel", () => {
   it("falls back when the model is unknown", () => {
     expect(inferProviderForModel("custom/internal-model")).toBe("codex");
     expect(inferProviderForModel("custom/internal-model", "claudeAgent")).toBe("claudeAgent");
+    expect(inferProviderForModel("openai/gpt-5", "opencode")).toBe("opencode");
   });
 
   it("treats claude-prefixed custom slugs as claude", () => {

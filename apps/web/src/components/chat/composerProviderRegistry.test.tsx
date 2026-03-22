@@ -146,4 +146,27 @@ describe("getComposerProviderState", () => {
       modelOptionsForDispatch: undefined,
     });
   });
+
+  it("preserves OpenCode variant dispatch options without adding provider-specific effort state", () => {
+    const state = getComposerProviderState({
+      provider: "opencode",
+      model: "anthropic/sonnet",
+      prompt: "",
+      modelOptions: {
+        opencode: {
+          variant: "build",
+        },
+      },
+    });
+
+    expect(state).toEqual({
+      provider: "opencode",
+      promptEffort: null,
+      modelOptionsForDispatch: {
+        opencode: {
+          variant: "build",
+        },
+      },
+    });
+  });
 });

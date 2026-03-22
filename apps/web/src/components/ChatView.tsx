@@ -33,7 +33,11 @@ import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { gitBranchesQueryOptions, gitCreateWorktreeMutationOptions } from "~/lib/gitReactQuery";
 import { projectSearchEntriesQueryOptions } from "~/lib/projectReactQuery";
-import { serverConfigQueryOptions, serverQueryKeys } from "~/lib/serverReactQuery";
+import {
+  serverConfigQueryOptions,
+  serverProviderCatalogsQueryOptions,
+  serverQueryKeys,
+} from "~/lib/serverReactQuery";
 import { isElectron } from "../env";
 import { parseDiffRouteSearch, stripDiffSearchParams } from "../diffRouteSearch";
 import {
@@ -122,6 +126,8 @@ import { readNativeApi } from "~/nativeApi";
 import {
   getCustomModelOptionsByProvider,
   getCustomModelsByProvider,
+  getProviderCatalogDefaultModelByProvider,
+  getProviderCatalogModelsByProvider,
   resolveAppModelSelection,
   useAppSettings,
 } from "../appSettings";
@@ -246,6 +252,15 @@ export default function ChatView({ threadId }: ChatViewProps) {
   const { settings } = useAppSettings();
   const setStickyComposerModel = useComposerDraftStore((store) => store.setStickyModel);
   const timestampFormat = settings.timestampFormat;
+  const providerCatalogsQuery = useQuery(serverProviderCatalogsQueryOptions());
+  const providerCatalogDefaultModelByProvider = useMemo(
+    () => getProviderCatalogDefaultModelByProvider(providerCatalogsQuery.data),
+    [providerCatalogsQuery.data],
+  );
+  const providerCatalogModelsByProvider = useMemo(
+    () => getProviderCatalogModelsByProvider(providerCatalogsQuery.data),
+    [providerCatalogsQuery.data],
+  );
   const navigate = useNavigate();
   const rawSearch = useSearch({
     strict: false,
@@ -593,9 +608,11 @@ export default function ChatView({ threadId }: ChatViewProps) {
     ? (sessionProvider ?? selectedProviderByThreadId ?? null)
     : null;
   const selectedProvider: ProviderKind = lockedProvider ?? selectedProviderByThreadId ?? "codex";
+  const selectedProviderDefaultModel =
+    providerCatalogDefaultModelByProvider[selectedProvider] ?? getDefaultModel(selectedProvider);
   const baseThreadModel = resolveModelSlugForProvider(
     selectedProvider,
-    activeThread?.model ?? activeProject?.model ?? getDefaultModel(selectedProvider),
+    activeThread?.model ?? activeProject?.model ?? selectedProviderDefaultModel,
   );
   const customModelsByProvider = useMemo(() => getCustomModelsByProvider(settings), [settings]);
   const selectedModel = useMemo(() => {
@@ -619,20 +636,42 @@ export default function ChatView({ threadId }: ChatViewProps) {
   const selectedPromptEffort = composerProviderState.promptEffort;
   const selectedModelOptionsForDispatch = composerProviderState.modelOptionsForDispatch;
   const providerOptionsForDispatch = useMemo(() => {
-    if (!settings.codexBinaryPath && !settings.codexHomePath) {
+    if (!settings.codexBinaryPath && !settings.codexHomePath && !settings.opencodeBinaryPath) {
       return undefined;
     }
     return {
-      codex: {
-        ...(settings.codexBinaryPath ? { binaryPath: settings.codexBinaryPath } : {}),
-        ...(settings.codexHomePath ? { homePath: settings.codexHomePath } : {}),
-      },
+      ...(settings.codexBinaryPath || settings.codexHomePath
+        ? {
+            codex: {
+              ...(settings.codexBinaryPath ? { binaryPath: settings.codexBinaryPath } : {}),
+              ...(settings.codexHomePath ? { homePath: settings.codexHomePath } : {}),
+            },
+          }
+        : {}),
+      ...(settings.opencodeBinaryPath
+        ? {
+            opencode: {
+              binaryPath: settings.opencodeBinaryPath,
+            },
+          }
+        : {}),
     };
-  }, [settings.codexBinaryPath, settings.codexHomePath]);
+  }, [settings.codexBinaryPath, settings.codexHomePath, settings.opencodeBinaryPath]);
   const selectedModelForPicker = selectedModel;
-  const modelOptionsByProvider = useMemo(
+  const customModelOptionsByProvider = useMemo(
     () => getCustomModelOptionsByProvider(settings),
     [settings],
+  );
+  const modelOptionsByProvider = useMemo(
+    () => ({
+      codex: customModelOptionsByProvider.codex,
+      claudeAgent: customModelOptionsByProvider.claudeAgent,
+      opencode: providerCatalogModelsByProvider.opencode.map((option) => ({
+        slug: option.slug,
+        name: option.name,
+      })),
+    }),
+    [customModelOptionsByProvider, providerCatalogModelsByProvider.opencode],
   );
   const selectedModelForPickerWithCustomFallback = useMemo(() => {
     const currentOptions = modelOptionsByProvider[selectedProvider];
@@ -2539,7 +2578,7 @@ export default function ChatView({ threadId }: ChatViewProps) {
       }
       const title = truncateTitle(titleSeed);
       let threadCreateModel: ModelSlug =
-        selectedModel || (activeProject.model as ModelSlug) || DEFAULT_MODEL_BY_PROVIDER.codex;
+        selectedModel || (activeProject.model as ModelSlug) || selectedProviderDefaultModel;
 
       if (isLocalDraftThread) {
         await api.orchestration.dispatchCommand({
@@ -2991,7 +3030,7 @@ export default function ChatView({ threadId }: ChatViewProps) {
       selectedModel ||
       (activeThread.model as ModelSlug) ||
       (activeProject.model as ModelSlug) ||
-      DEFAULT_MODEL_BY_PROVIDER.codex;
+      selectedProviderDefaultModel;
 
     sendInFlightRef.current = true;
     beginSendPhase("sending-turn");
@@ -3086,6 +3125,7 @@ export default function ChatView({ threadId }: ChatViewProps) {
     providerOptionsForDispatch,
     selectedProvider,
     settings.enableAssistantStreaming,
+    selectedProviderDefaultModel,
     syncServerReadModel,
   ]);
 

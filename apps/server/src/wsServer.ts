@@ -253,6 +253,7 @@ export const createServer = Effect.fn(function* (): Effect.fn.Return<
   const gitManager = yield* GitManager;
   const terminalManager = yield* TerminalManager;
   const keybindingsManager = yield* Keybindings;
+  const providerService = yield* ProviderService;
   const providerHealth = yield* ProviderHealth;
   const git = yield* GitCore;
   const fileSystem = yield* FileSystem.FileSystem;
@@ -876,6 +877,13 @@ export const createServer = Effect.fn(function* (): Effect.fn.Return<
           providers: providerStatuses,
           availableEditors,
         };
+
+      case WS_METHODS.serverGetProviderCatalogs:
+        return yield* providerService.listProviderCatalogs(
+          request.body.providerOptions
+            ? { providerOptions: request.body.providerOptions }
+            : undefined,
+        );
 
       case WS_METHODS.serverUpsertKeybinding: {
         const body = stripRequestTag(request.body);

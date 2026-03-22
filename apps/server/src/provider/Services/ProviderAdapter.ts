@@ -11,6 +11,8 @@ import type {
   ApprovalRequestId,
   ProviderApprovalDecision,
   ProviderKind,
+  ProviderStartOptions,
+  ServerProviderCatalog,
   ProviderUserInputAnswers,
   ProviderRuntimeEvent,
   ProviderSendTurnInput,
@@ -48,6 +50,13 @@ export interface ProviderAdapterShape<TError> {
    */
   readonly provider: ProviderKind;
   readonly capabilities: ProviderAdapterCapabilities;
+
+  /**
+   * Read the model catalog exposed by this provider.
+   */
+  readonly getCatalog: (input?: {
+    readonly providerOptions?: ProviderStartOptions;
+  }) => Effect.Effect<ServerProviderCatalog, TError>;
 
   /**
    * Start a provider-backed session.

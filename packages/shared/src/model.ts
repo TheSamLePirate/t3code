@@ -10,6 +10,7 @@ import {
   type ClaudeCodeEffort,
   type CodexModelOptions,
   type CodexReasoningEffort,
+  type OpenCodeModelOptions,
   type ModelSlug,
   type ProviderReasoningEffort,
   type ProviderKind,
@@ -18,6 +19,7 @@ import {
 const MODEL_SLUG_SET_BY_PROVIDER: Record<ProviderKind, ReadonlySet<ModelSlug>> = {
   claudeAgent: new Set(MODEL_OPTIONS_BY_PROVIDER.claudeAgent.map((option) => option.slug)),
   codex: new Set(MODEL_OPTIONS_BY_PROVIDER.codex.map((option) => option.slug)),
+  opencode: new Set<ModelSlug>(),
 };
 
 const CLAUDE_OPUS_4_6_MODEL = "claude-opus-4-6";
@@ -124,6 +126,10 @@ export function resolveModelSlug(
     return DEFAULT_MODEL_BY_PROVIDER[provider];
   }
 
+  if (provider === "opencode") {
+    return normalized;
+  }
+
   return MODEL_SLUG_SET_BY_PROVIDER[provider].has(normalized)
     ? normalized
     : DEFAULT_MODEL_BY_PROVIDER[provider];
@@ -140,6 +146,10 @@ export function inferProviderForModel(
   model: string | null | undefined,
   fallback: ProviderKind = "codex",
 ): ProviderKind {
+  if (fallback === "opencode" && typeof model === "string" && model.includes("/")) {
+    return "opencode";
+  }
+
   const normalizedClaude = normalizeModelSlug(model, "claudeAgent");
   if (normalizedClaude && MODEL_SLUG_SET_BY_PROVIDER.claudeAgent.has(normalizedClaude)) {
     return "claudeAgent";
@@ -264,6 +274,13 @@ export function normalizeClaudeModelOptions(
     ...(fastMode ? { fastMode: true } : {}),
   };
   return Object.keys(nextOptions).length > 0 ? nextOptions : undefined;
+}
+
+export function normalizeOpenCodeModelOptions(
+  modelOptions: OpenCodeModelOptions | null | undefined,
+): OpenCodeModelOptions | undefined {
+  const variant = typeof modelOptions?.variant === "string" ? modelOptions.variant.trim() : "";
+  return variant.length > 0 ? { variant } : undefined;
 }
 
 export function applyClaudePromptEffortPrefix(

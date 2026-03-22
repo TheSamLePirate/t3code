@@ -172,11 +172,20 @@ function makeFakeCodexAdapter(provider: ProviderKind = "codex") {
       }),
   );
 
+  const getCatalog = vi.fn(
+    (): Effect.Effect<{ provider: typeof provider; models: readonly [] }, ProviderAdapterError> =>
+      Effect.succeed({
+        provider,
+        models: [],
+      }),
+  );
+
   const adapter: ProviderAdapterShape<ProviderAdapterError> = {
     provider,
     capabilities: {
       sessionModelSwitch: "in-session",
     },
+    getCatalog,
     startSession,
     sendTurn,
     interruptTurn,

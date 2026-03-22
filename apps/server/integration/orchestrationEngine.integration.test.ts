@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -10,6 +11,7 @@ import {
   MessageId,
   ProjectId,
   ProviderKind,
+  type ProviderStartOptions,
   ThreadId,
 } from "@t3tools/contracts";
 import { assert, it } from "@effect/vitest";
@@ -97,16 +99,82 @@ function withRealCodexHarness<A, E>(
   use: (harness: OrchestrationIntegrationHarness) => Effect.Effect<A, E>,
 ) {
   return Effect.acquireUseRelease(
-    makeOrchestrationIntegrationHarness({ provider: "codex", realCodex: true }),
+    makeOrchestrationIntegrationHarness({ provider: "codex", realProvider: "codex" }),
     use,
     (harness) => harness.dispose,
   ).pipe(Effect.provide(NodeServices.layer));
 }
 
+function withRealOpenCodeHarness<A, E>(
+  use: (harness: OrchestrationIntegrationHarness) => Effect.Effect<A, E>,
+) {
+  return Effect.acquireUseRelease(
+    makeOrchestrationIntegrationHarness({ provider: "opencode", realProvider: "opencode" }),
+    use,
+    (harness) => harness.dispose,
+  ).pipe(Effect.provide(NodeServices.layer));
+}
+
+function resolveOpenCodeBinaryPathForLiveTest(): string | undefined {
+  const fromEnv = process.env.OPENCODE_BINARY_PATH?.trim();
+  if (fromEnv) {
+    return fromEnv;
+  }
+
+  const homeCandidate =
+    process.env.HOME && process.env.HOME.length > 0
+      ? path.join(process.env.HOME, ".opencode", "bin", "opencode")
+      : null;
+  if (homeCandidate && fs.existsSync(homeCandidate)) {
+    return homeCandidate;
+  }
+
+  try {
+    const resolved = execFileSync("sh", ["-lc", "command -v opencode"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    return resolved.length > 0 ? resolved : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const OPEN_CODE_BINARY_PATH = resolveOpenCodeBinaryPathForLiveTest();
+
+function resolveOpenCodeLiveTestModel(binaryPath: string | undefined): string | undefined {
+  if (!binaryPath) {
+    return undefined;
+  }
+
+  try {
+    const modelsOutput = execFileSync(binaryPath, ["models"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    const models = new Set(
+      modelsOutput
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0),
+    );
+    const preferredModels = [
+      "google/gemini-3.1-pro",
+      "google/gemini-3.1-pro-preview",
+      "google/gemini-3.1-pro-preview-customtools",
+    ];
+    return preferredModels.find((model) => models.has(model));
+  } catch {
+    return undefined;
+  }
+}
+
+const OPEN_CODE_LIVE_TEST_MODEL = resolveOpenCodeLiveTestModel(OPEN_CODE_BINARY_PATH);
+
 const seedProjectAndThread = (harness: OrchestrationIntegrationHarness) =>
   Effect.gen(function* () {
     const createdAt = nowIso();
-    const provider = harness.adapterHarness?.provider ?? "codex";
+    const provider = harness.provider;
     const defaultModel = DEFAULT_MODEL_BY_PROVIDER[provider];
 
     yield* harness.engine.dispatch({
@@ -140,6 +208,8 @@ const startTurn = (input: {
   readonly messageId: string;
   readonly text: string;
   readonly provider?: IntegrationProvider;
+  readonly model?: string;
+  readonly providerOptions?: ProviderStartOptions;
 }) =>
   input.harness.engine.dispatch({
     type: "thread.turn.start",
@@ -152,6 +222,8 @@ const startTurn = (input: {
       attachments: [],
     },
     ...(input.provider !== undefined ? { provider: input.provider } : {}),
+    ...(input.model !== undefined ? { model: input.model } : {}),
+    ...(input.providerOptions !== undefined ? { providerOptions: input.providerOptions } : {}),
     interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
     runtimeMode: "approval-required",
     createdAt: nowIso(),
@@ -328,6 +400,138 @@ it.live.skipIf(!process.env.CODEX_BINARY_PATH)(
         assert.equal(secondThread.session?.threadId, "thread-1");
       }),
     ),
+);
+
+it.live.skipIf(!OPEN_CODE_BINARY_PATH || !OPEN_CODE_LIVE_TEST_MODEL)(
+  `returns only hello from opencode ${OPEN_CODE_LIVE_TEST_MODEL ?? "google/gemini-3.1-pro"}`,
+  () =>
+    withRealOpenCodeHarness((harness) =>
+      Effect.gen(function* () {
+        const liveModel = OPEN_CODE_LIVE_TEST_MODEL!;
+        const binaryPath = OPEN_CODE_BINARY_PATH!;
+        yield* seedProjectAndThread(harness);
+
+        yield* startTurn({
+          harness,
+          commandId: "cmd-turn-start-real-opencode-hello",
+          messageId: "msg-real-opencode-hello",
+          text: 'just tell me "hello" just reply "hello"',
+          provider: "opencode",
+          model: liveModel,
+          providerOptions: {
+            opencode: {
+              binaryPath,
+            },
+          },
+        });
+
+        const thread = yield* harness.waitForThread(
+          THREAD_ID,
+          (entry) =>
+            entry.session?.providerName === "opencode" &&
+            entry.session.status === "ready" &&
+            entry.messages.some(
+              (message) =>
+                message.role === "assistant" &&
+                message.streaming === false &&
+                /^"?hello"?[.!]?$/i.test(message.text.trim()),
+            ),
+          180_000,
+        );
+
+        const assistantMessage = thread.messages
+          .toReversed()
+          .find(
+            (message) =>
+              message.role === "assistant" && /^"?hello"?[.!]?$/i.test(message.text.trim()),
+          );
+        assert.equal(assistantMessage !== undefined, true);
+        assert.equal(/^"?hello"?[.!]?$/i.test(assistantMessage?.text.trim() ?? ""), true);
+        assert.equal(
+          /just tell me|what is this project/i.test(assistantMessage?.text ?? ""),
+          false,
+        );
+        assert.equal((assistantMessage?.text.trim().length ?? 0) <= 12, true);
+      }),
+    ),
+  180_000,
+);
+
+it.live.skipIf(!OPEN_CODE_BINARY_PATH || !OPEN_CODE_LIVE_TEST_MODEL)(
+  `continues an opencode conversation across two turns with ${OPEN_CODE_LIVE_TEST_MODEL ?? "google/gemini-3.1-pro"}`,
+  () =>
+    withRealOpenCodeHarness((harness) =>
+      Effect.gen(function* () {
+        const liveModel = OPEN_CODE_LIVE_TEST_MODEL!;
+        const binaryPath = OPEN_CODE_BINARY_PATH!;
+        yield* seedProjectAndThread(harness);
+
+        yield* startTurn({
+          harness,
+          commandId: "cmd-turn-start-real-opencode-multi-1",
+          messageId: "msg-real-opencode-multi-1",
+          text: 'just tell me "hello" just reply "hello"',
+          provider: "opencode",
+          model: liveModel,
+          providerOptions: {
+            opencode: {
+              binaryPath,
+            },
+          },
+        });
+
+        yield* harness.waitForThread(
+          THREAD_ID,
+          (entry) =>
+            entry.session?.providerName === "opencode" &&
+            entry.session.status === "ready" &&
+            entry.messages.some(
+              (message) =>
+                message.role === "assistant" &&
+                message.streaming === false &&
+                /^"?hello"?[.!]?$/i.test(message.text.trim()),
+            ),
+          180_000,
+        );
+
+        yield* startTurn({
+          harness,
+          commandId: "cmd-turn-start-real-opencode-multi-2",
+          messageId: "msg-real-opencode-multi-2",
+          text: "What did you just reply? Answer with hello only.",
+          provider: "opencode",
+          model: liveModel,
+          providerOptions: {
+            opencode: {
+              binaryPath,
+            },
+          },
+        });
+
+        const thread = yield* harness.waitForThread(
+          THREAD_ID,
+          (entry) => {
+            const assistantMessages = entry.messages.filter(
+              (message) => message.role === "assistant" && message.streaming === false,
+            );
+            return (
+              entry.session?.providerName === "opencode" &&
+              entry.session.status === "ready" &&
+              assistantMessages.length >= 2 &&
+              /^"?hello"?[.!]?$/i.test(assistantMessages.at(-1)?.text.trim() ?? "")
+            );
+          },
+          180_000,
+        );
+
+        const assistantMessages = thread.messages.filter(
+          (message) => message.role === "assistant" && message.streaming === false,
+        );
+        assert.equal(assistantMessages.length >= 2, true);
+        assert.equal(/^"?hello"?[.!]?$/i.test(assistantMessages.at(-1)?.text.trim() ?? ""), true);
+      }),
+    ),
+  180_000,
 );
 
 it.live("runs multi-turn file edits and persists checkpoint diffs", () =>

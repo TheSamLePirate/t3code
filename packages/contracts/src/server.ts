@@ -45,6 +45,24 @@ export type ServerProviderStatus = typeof ServerProviderStatus.Type;
 
 const ServerProviderStatuses = Schema.Array(ServerProviderStatus);
 
+export const ServerProviderCatalogModel = Schema.Struct({
+  slug: TrimmedNonEmptyString,
+  name: TrimmedNonEmptyString,
+  variants: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
+});
+export type ServerProviderCatalogModel = typeof ServerProviderCatalogModel.Type;
+
+export const ServerProviderCatalog = Schema.Struct({
+  provider: ProviderKind,
+  defaultModel: Schema.optional(TrimmedNonEmptyString),
+  models: Schema.Array(ServerProviderCatalogModel),
+  message: Schema.optional(TrimmedNonEmptyString),
+});
+export type ServerProviderCatalog = typeof ServerProviderCatalog.Type;
+
+export const ServerProviderCatalogs = Schema.Array(ServerProviderCatalog);
+export type ServerProviderCatalogs = typeof ServerProviderCatalogs.Type;
+
 export const ServerConfig = Schema.Struct({
   cwd: TrimmedNonEmptyString,
   keybindingsConfigPath: TrimmedNonEmptyString,

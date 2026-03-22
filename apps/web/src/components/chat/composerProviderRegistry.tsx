@@ -10,12 +10,14 @@ import {
   isClaudeUltrathinkPrompt,
   normalizeClaudeModelOptions,
   normalizeCodexModelOptions,
+  normalizeOpenCodeModelOptions,
   resolveReasoningEffortForProvider,
   supportsClaudeUltrathinkKeyword,
 } from "@t3tools/shared/model";
 import type { ReactNode } from "react";
 import { ClaudeTraitsMenuContent, ClaudeTraitsPicker } from "./ClaudeTraitsPicker";
 import { CodexTraitsMenuContent, CodexTraitsPicker } from "./CodexTraitsPicker";
+import { OpenCodeTraitsMenuContent, OpenCodeTraitsPicker } from "./OpenCodeTraitsPicker";
 
 export type ComposerProviderStateInput = {
   provider: ProviderKind;
@@ -102,6 +104,24 @@ const composerProviderRegistry: Record<ProviderKind, ProviderRegistryEntry> = {
     ),
     renderTraitsPicker: ({ threadId, model, onPromptChange }) => (
       <ClaudeTraitsPicker threadId={threadId} model={model} onPromptChange={onPromptChange} />
+    ),
+  },
+  opencode: {
+    getState: ({ modelOptions }) => {
+      const normalizedOpenCodeOptions = normalizeOpenCodeModelOptions(modelOptions?.opencode);
+      return {
+        provider: "opencode",
+        promptEffort: null,
+        modelOptionsForDispatch: normalizedOpenCodeOptions
+          ? { opencode: normalizedOpenCodeOptions }
+          : undefined,
+      };
+    },
+    renderTraitsMenuContent: ({ threadId, model }) => (
+      <OpenCodeTraitsMenuContent threadId={threadId} model={model} />
+    ),
+    renderTraitsPicker: ({ threadId, model }) => (
+      <OpenCodeTraitsPicker threadId={threadId} model={model} />
     ),
   },
 };

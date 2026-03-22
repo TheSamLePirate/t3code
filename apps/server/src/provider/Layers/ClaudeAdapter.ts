@@ -21,6 +21,8 @@ import {
   ApprovalRequestId,
   type CanonicalItemType,
   type CanonicalRequestType,
+  DEFAULT_MODEL_BY_PROVIDER,
+  MODEL_OPTIONS_BY_PROVIDER,
   EventId,
   type ProviderApprovalDecision,
   ProviderItemId,
@@ -2889,6 +2891,15 @@ function makeClaudeAdapter(options?: ClaudeAdapterLiveOptions) {
       capabilities: {
         sessionModelSwitch: "in-session",
       },
+      getCatalog: () =>
+        Effect.succeed({
+          provider: PROVIDER,
+          defaultModel: DEFAULT_MODEL_BY_PROVIDER.claudeAgent,
+          models: MODEL_OPTIONS_BY_PROVIDER.claudeAgent.map((option) => ({
+            slug: option.slug,
+            name: option.name,
+          })),
+        }),
       startSession,
       sendTurn,
       interruptTurn,

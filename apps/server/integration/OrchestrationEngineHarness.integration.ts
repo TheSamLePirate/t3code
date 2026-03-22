@@ -40,6 +40,9 @@ import { ProviderSessionDirectoryLive } from "../src/provider/Layers/ProviderSes
 import { makeProviderServiceLive } from "../src/provider/Layers/ProviderService.ts";
 import { makeCodexAdapterLive } from "../src/provider/Layers/CodexAdapter.ts";
 import { CodexAdapter } from "../src/provider/Services/CodexAdapter.ts";
+import { makeOpenCodeAdapterLive } from "../src/provider/Layers/OpenCodeAdapter.ts";
+import { makeOpenCodeServerManagerLive } from "../src/provider/Layers/OpenCodeServerManager.ts";
+import { OpenCodeAdapter } from "../src/provider/Services/OpenCodeAdapter.ts";
 import { ProviderService } from "../src/provider/Services/ProviderService.ts";
 import { AnalyticsService } from "../src/telemetry/Services/AnalyticsService.ts";
 import { CheckpointReactorLive } from "../src/orchestration/Layers/CheckpointReactor.ts";
@@ -158,6 +161,7 @@ const tryRuntimePromise = <A>(operation: string, run: () => Promise<A>) =>
   });
 
 export interface OrchestrationIntegrationHarness {
+  readonly provider: ProviderKind;
   readonly rootDir: string;
   readonly workspaceDir: string;
   readonly dbPath: string;
@@ -208,7 +212,7 @@ export interface OrchestrationIntegrationHarness {
 
 interface MakeOrchestrationIntegrationHarnessOptions {
   readonly provider?: ProviderKind;
-  readonly realCodex?: boolean;
+  readonly realProvider?: Extract<ProviderKind, "codex" | "opencode">;
 }
 
 export const makeOrchestrationIntegrationHarness = (
@@ -219,8 +223,8 @@ export const makeOrchestrationIntegrationHarness = (
     const fileSystem = yield* FileSystem.FileSystem;
 
     const provider = options?.provider ?? "codex";
-    const useRealCodex = options?.realCodex === true;
-    const adapterHarness = useRealCodex
+    const realProvider = options?.realProvider;
+    const adapterHarness = realProvider
       ? null
       : yield* makeTestProviderAdapterHarness({
           provider,
@@ -272,10 +276,34 @@ export const makeOrchestrationIntegrationHarness = (
       Layer.provideMerge(NodeServices.layer),
       Layer.provideMerge(providerSessionDirectoryLayer),
     );
-    const providerLayer = useRealCodex
+    const realOpenCodeRegistry = Layer.effect(
+      ProviderAdapterRegistry,
+      Effect.gen(function* () {
+        const openCodeAdapter = yield* OpenCodeAdapter;
+        return {
+          getByProvider: (resolvedProvider) =>
+            resolvedProvider === "opencode"
+              ? Effect.succeed(openCodeAdapter)
+              : Effect.fail(new ProviderUnsupportedError({ provider: resolvedProvider })),
+          listProviders: () => Effect.succeed(["opencode"] as const),
+        } as typeof ProviderAdapterRegistry.Service;
+      }),
+    ).pipe(
+      Layer.provide(makeOpenCodeAdapterLive().pipe(Layer.provide(makeOpenCodeServerManagerLive()))),
+      Layer.provideMerge(ServerConfig.layerTest(workspaceDir, rootDir)),
+      Layer.provideMerge(NodeServices.layer),
+      Layer.provideMerge(providerSessionDirectoryLayer),
+    );
+    const realRegistry =
+      realProvider === "codex"
+        ? realCodexRegistry
+        : realProvider === "opencode"
+          ? realOpenCodeRegistry
+          : null;
+    const providerLayer = realRegistry
       ? makeProviderServiceLive().pipe(
           Layer.provide(providerSessionDirectoryLayer),
-          Layer.provide(realCodexRegistry),
+          Layer.provide(realRegistry),
           Layer.provide(AnalyticsService.layerTest),
         )
       : makeProviderServiceLive().pipe(
@@ -479,6 +507,7 @@ export const makeOrchestrationIntegrationHarness = (
     });
 
     return {
+      provider,
       rootDir,
       workspaceDir,
       dbPath,

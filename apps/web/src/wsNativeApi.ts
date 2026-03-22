@@ -159,6 +159,8 @@ export function createWsNativeApi(): NativeApi {
     },
     server: {
       getConfig: () => transport.request(WS_METHODS.serverGetConfig),
+      getProviderCatalogs: (input) =>
+        transport.request(WS_METHODS.serverGetProviderCatalogs, input ?? {}),
       upsertKeybinding: (input) => transport.request(WS_METHODS.serverUpsertKeybinding, input),
     },
     orchestration: {

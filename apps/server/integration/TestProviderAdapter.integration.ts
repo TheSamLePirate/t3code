@@ -467,6 +467,12 @@ export const makeTestProviderAdapterHarness = (options?: MakeTestProviderAdapter
       });
     };
 
+    const getCatalog: ProviderAdapterShape<ProviderAdapterError>["getCatalog"] = () =>
+      Effect.succeed({
+        provider,
+        models: [],
+      });
+
     const stopAll: ProviderAdapterShape<ProviderAdapterError>["stopAll"] = () =>
       Effect.sync(() => {
         sessions.clear();
@@ -477,6 +483,7 @@ export const makeTestProviderAdapterHarness = (options?: MakeTestProviderAdapter
       capabilities: {
         sessionModelSwitch: "in-session",
       },
+      getCatalog,
       startSession,
       sendTurn,
       interruptTurn,

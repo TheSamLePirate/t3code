@@ -20,7 +20,9 @@ import type {
   ProviderSendTurnInput,
   ProviderSession,
   ProviderSessionStartInput,
+  ProviderStartOptions,
   ProviderStopSessionInput,
+  ServerProviderCatalog,
   ThreadId,
   ProviderTurnStartResult,
 } from "@t3tools/contracts";
@@ -90,6 +92,13 @@ export interface ProviderServiceShape {
   readonly getCapabilities: (
     provider: ProviderKind,
   ) => Effect.Effect<ProviderAdapterCapabilities, ProviderServiceError>;
+
+  /**
+   * Read model catalogs for all registered providers.
+   */
+  readonly listProviderCatalogs: (input?: {
+    readonly providerOptions?: ProviderStartOptions;
+  }) => Effect.Effect<ReadonlyArray<ServerProviderCatalog>, ProviderServiceError>;
 
   /**
    * Roll back provider conversation state by a number of turns.

@@ -71,36 +71,44 @@ describe("getAppModelOptions", () => {
 });
 
 describe("resolveAppModelSelection", () => {
+  const emptyCustomModels = { codex: [], claudeAgent: [], opencode: [] } as const;
+
   it("preserves saved custom model slugs instead of falling back to the default", () => {
     expect(
       resolveAppModelSelection(
         "codex",
-        { codex: ["galapagos-alpha"], claudeAgent: [] },
+        { codex: ["galapagos-alpha"], claudeAgent: [], opencode: [] },
         "galapagos-alpha",
       ),
     ).toBe("galapagos-alpha");
   });
 
   it("falls back to the provider default when no model is selected", () => {
-    expect(resolveAppModelSelection("codex", { codex: [], claudeAgent: [] }, "")).toBe("gpt-5.4");
+    expect(resolveAppModelSelection("codex", emptyCustomModels, "")).toBe("gpt-5.4");
   });
 
   it("resolves display names through the shared resolver", () => {
-    expect(resolveAppModelSelection("codex", { codex: [], claudeAgent: [] }, "GPT-5.3 Codex")).toBe(
+    expect(resolveAppModelSelection("codex", emptyCustomModels, "GPT-5.3 Codex")).toBe(
       "gpt-5.3-codex",
     );
   });
 
   it("resolves aliases through the shared resolver", () => {
-    expect(resolveAppModelSelection("claudeAgent", { codex: [], claudeAgent: [] }, "sonnet")).toBe(
+    expect(resolveAppModelSelection("claudeAgent", emptyCustomModels, "sonnet")).toBe(
       "claude-sonnet-4-6",
     );
   });
 
   it("resolves transient selected custom models included in app model options", () => {
-    expect(
-      resolveAppModelSelection("codex", { codex: [], claudeAgent: [] }, "custom/selected-model"),
-    ).toBe("custom/selected-model");
+    expect(resolveAppModelSelection("codex", emptyCustomModels, "custom/selected-model")).toBe(
+      "custom/selected-model",
+    );
+  });
+
+  it("preserves exact OpenCode provider/model slugs", () => {
+    expect(resolveAppModelSelection("opencode", emptyCustomModels, "anthropic/sonnet")).toBe(
+      "anthropic/sonnet",
+    );
   });
 });
 
@@ -164,6 +172,7 @@ describe("provider-indexed custom model settings", () => {
     expect(getCustomModelsByProvider(settings)).toEqual({
       codex: ["custom/codex-model"],
       claudeAgent: ["claude/custom-opus"],
+      opencode: [],
     });
   });
 
@@ -211,6 +220,7 @@ describe("AppSettingsSchema", () => {
     ).toMatchObject({
       codexBinaryPath: "/usr/local/bin/codex",
       codexHomePath: "",
+      opencodeBinaryPath: "",
       defaultThreadEnvMode: "local",
       confirmThreadDelete: false,
       enableAssistantStreaming: false,

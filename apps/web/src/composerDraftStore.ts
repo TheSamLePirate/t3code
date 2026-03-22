@@ -7,13 +7,14 @@ import {
   ProviderInteractionMode,
   ProviderKind,
   ProviderModelOptions,
+  type OpenCodeModelOptions,
   RuntimeMode,
   ThreadId,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import * as Equal from "effect/Equal";
 import { DeepMutable } from "effect/Types";
-import { normalizeModelSlug } from "@t3tools/shared/model";
+import { normalizeModelSlug, normalizeOpenCodeModelOptions } from "@t3tools/shared/model";
 import { getLocalStorageItem } from "./hooks/useLocalStorage";
 import { DEFAULT_INTERACTION_MODE, DEFAULT_RUNTIME_MODE, type ChatImageAttachment } from "./types";
 import {
@@ -339,7 +340,7 @@ function shouldRemoveDraft(draft: ComposerThreadDraftState): boolean {
 }
 
 function normalizeProviderKind(value: unknown): ProviderKind | null {
-  return value === "codex" || value === "claudeAgent" ? value : null;
+  return value === "codex" || value === "claudeAgent" || value === "opencode" ? value : null;
 }
 
 function normalizeProviderModelOptions(
@@ -407,12 +408,21 @@ function normalizeProviderModelOptions(
         }
       : undefined;
 
-  if (!codex && !claude) {
+  const opencodeCandidate =
+    candidate?.opencode && typeof candidate.opencode === "object"
+      ? (candidate.opencode as Record<string, unknown>)
+      : null;
+  const opencode = normalizeOpenCodeModelOptions({
+    variant: typeof opencodeCandidate?.variant === "string" ? opencodeCandidate.variant : undefined,
+  } satisfies OpenCodeModelOptions);
+
+  if (!codex && !claude && !opencode) {
     return null;
   }
   return {
     ...(codex ? { codex } : {}),
     ...(claude ? { claudeAgent: claude } : {}),
+    ...(opencode ? { opencode } : {}),
   };
 }
 

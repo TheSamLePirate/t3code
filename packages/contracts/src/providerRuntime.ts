@@ -22,6 +22,10 @@ const RuntimeEventRawSource = Schema.Literals([
   "claude.sdk.message",
   "claude.sdk.permission",
   "codex.sdk.thread-event",
+  "opencode.http.request",
+  "opencode.http.response",
+  "opencode.http.event",
+  "opencode.process.lifecycle",
 ]);
 export type RuntimeEventRawSource = typeof RuntimeEventRawSource.Type;
 
@@ -130,6 +134,7 @@ export const CanonicalRequestType = Schema.Literals([
   "command_execution_approval",
   "file_read_approval",
   "file_change_approval",
+  "tool_permission_approval",
   "apply_patch_approval",
   "exec_command_approval",
   "tool_user_input",

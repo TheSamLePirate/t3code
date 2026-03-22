@@ -1,6 +1,10 @@
 import { useCallback } from "react";
 import { Option, Schema } from "effect";
-import { TrimmedNonEmptyString, type ProviderKind } from "@t3tools/contracts";
+import {
+  TrimmedNonEmptyString,
+  type ProviderKind,
+  type ServerProviderCatalogs,
+} from "@t3tools/contracts";
 import {
   getDefaultModel,
   getModelOptions,
@@ -18,8 +22,9 @@ export const TimestampFormat = Schema.Literals(["locale", "12-hour", "24-hour"])
 export type TimestampFormat = typeof TimestampFormat.Type;
 export const DEFAULT_TIMESTAMP_FORMAT: TimestampFormat = "locale";
 type CustomModelSettingsKey = "customCodexModels" | "customClaudeModels";
+type CustomModelProvider = "codex" | "claudeAgent";
 export type ProviderCustomModelConfig = {
-  provider: ProviderKind;
+  provider: CustomModelProvider;
   settingsKey: CustomModelSettingsKey;
   defaultSettingsKey: CustomModelSettingsKey;
   title: string;
@@ -31,6 +36,7 @@ export type ProviderCustomModelConfig = {
 const BUILT_IN_MODEL_SLUGS_BY_PROVIDER: Record<ProviderKind, ReadonlySet<string>> = {
   codex: new Set(getModelOptions("codex").map((option) => option.slug)),
   claudeAgent: new Set(getModelOptions("claudeAgent").map((option) => option.slug)),
+  opencode: new Set(getModelOptions("opencode").map((option) => option.slug)),
 };
 
 const withDefaults =
@@ -49,6 +55,7 @@ const withDefaults =
 export const AppSettingsSchema = Schema.Struct({
   codexBinaryPath: Schema.String.check(Schema.isMaxLength(4096)).pipe(withDefaults(() => "")),
   codexHomePath: Schema.String.check(Schema.isMaxLength(4096)).pipe(withDefaults(() => "")),
+  opencodeBinaryPath: Schema.String.check(Schema.isMaxLength(4096)).pipe(withDefaults(() => "")),
   defaultThreadEnvMode: EnvMode.pipe(withDefaults(() => "local" as const satisfies EnvMode)),
   confirmThreadDelete: Schema.Boolean.pipe(withDefaults(() => true)),
   enableAssistantStreaming: Schema.Boolean.pipe(withDefaults(() => false)),
@@ -65,7 +72,7 @@ export interface AppModelOption {
 }
 
 const DEFAULT_APP_SETTINGS = AppSettingsSchema.makeUnsafe({});
-const PROVIDER_CUSTOM_MODEL_CONFIG: Record<ProviderKind, ProviderCustomModelConfig> = {
+const PROVIDER_CUSTOM_MODEL_CONFIG: Record<CustomModelProvider, ProviderCustomModelConfig> = {
   codex: {
     provider: "codex",
     settingsKey: "customCodexModels",
@@ -128,22 +135,34 @@ export function getCustomModelsForProvider(
   settings: Pick<AppSettings, CustomModelSettingsKey>,
   provider: ProviderKind,
 ): readonly string[] {
-  return settings[PROVIDER_CUSTOM_MODEL_CONFIG[provider].settingsKey];
+  if (provider === "opencode") {
+    return [];
+  }
+  const customProvider = provider as CustomModelProvider;
+  return settings[PROVIDER_CUSTOM_MODEL_CONFIG[customProvider].settingsKey];
 }
 
 export function getDefaultCustomModelsForProvider(
   defaults: Pick<AppSettings, CustomModelSettingsKey>,
   provider: ProviderKind,
 ): readonly string[] {
-  return defaults[PROVIDER_CUSTOM_MODEL_CONFIG[provider].defaultSettingsKey];
+  if (provider === "opencode") {
+    return [];
+  }
+  const customProvider = provider as CustomModelProvider;
+  return defaults[PROVIDER_CUSTOM_MODEL_CONFIG[customProvider].defaultSettingsKey];
 }
 
 export function patchCustomModels(
   provider: ProviderKind,
   models: string[],
 ): Partial<Pick<AppSettings, CustomModelSettingsKey>> {
+  if (provider === "opencode") {
+    return {};
+  }
+  const customProvider = provider as CustomModelProvider;
   return {
-    [PROVIDER_CUSTOM_MODEL_CONFIG[provider].settingsKey]: models,
+    [PROVIDER_CUSTOM_MODEL_CONFIG[customProvider].settingsKey]: models,
   };
 }
 
@@ -153,6 +172,7 @@ export function getCustomModelsByProvider(
   return {
     codex: getCustomModelsForProvider(settings, "codex"),
     claudeAgent: getCustomModelsForProvider(settings, "claudeAgent"),
+    opencode: [],
   };
 }
 
@@ -206,6 +226,16 @@ export function resolveAppModelSelection(
   customModels: Record<ProviderKind, readonly string[]>,
   selectedModel: string | null | undefined,
 ): string {
+  if (provider === "opencode") {
+    const normalized = normalizeModelSlug(selectedModel, provider);
+    if (normalized) {
+      return normalized;
+    }
+    if (typeof selectedModel === "string" && selectedModel.trim().length > 0) {
+      return selectedModel.trim();
+    }
+    return getDefaultModel(provider);
+  }
   const customModelsForProvider = customModels[provider];
   const options = getAppModelOptions(provider, customModelsForProvider, selectedModel);
   return resolveSelectableModel(provider, selectedModel, options) ?? getDefaultModel(provider);
@@ -218,7 +248,60 @@ export function getCustomModelOptionsByProvider(
   return {
     codex: getAppModelOptions("codex", customModelsByProvider.codex),
     claudeAgent: getAppModelOptions("claudeAgent", customModelsByProvider.claudeAgent),
+    opencode: getAppModelOptions("opencode", customModelsByProvider.opencode),
   };
+}
+
+export function getProviderCatalogModelsByProvider(
+  catalogs: ServerProviderCatalogs | null | undefined,
+): Record<
+  ProviderKind,
+  ReadonlyArray<{ slug: string; name: string; variants?: readonly string[] }>
+> {
+  const byProvider: Record<
+    ProviderKind,
+    ReadonlyArray<{ slug: string; name: string; variants?: readonly string[] }>
+  > = {
+    codex: [],
+    claudeAgent: [],
+    opencode: [],
+  };
+
+  for (const catalog of catalogs ?? []) {
+    byProvider[catalog.provider] = catalog.models.map((model) => {
+      const option: {
+        slug: string;
+        name: string;
+        variants?: readonly string[];
+      } = {
+        slug: model.slug,
+        name: model.name,
+      };
+      if (model.variants) {
+        option.variants = model.variants;
+      }
+      return option;
+    });
+  }
+
+  return byProvider;
+}
+
+export function getProviderCatalogDefaultModelByProvider(
+  catalogs: ServerProviderCatalogs | null | undefined,
+): Record<ProviderKind, string | null> {
+  const defaults: Record<ProviderKind, string | null> = {
+    codex: null,
+    claudeAgent: null,
+    opencode: null,
+  };
+
+  for (const catalog of catalogs ?? []) {
+    defaults[catalog.provider] =
+      catalog.defaultModel ?? catalog.models[0]?.slug ?? defaults[catalog.provider];
+  }
+
+  return defaults;
 }
 
 export function useAppSettings() {
