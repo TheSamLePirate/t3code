@@ -6,6 +6,7 @@ import {
   type CodexModelOptions,
   type ModelCapabilities,
   type ModelSelection,
+  type PiCodingAgentModelOptions,
   type ProviderKind,
 } from "@t3tools/contracts";
 
@@ -93,7 +94,9 @@ export function normalizeCodexModelOptionsWithCapabilities(
   const fastMode = caps.supportsFastMode ? modelOptions?.fastMode : undefined;
   const nextOptions: CodexModelOptions = {
     ...(reasoningEffort
-      ? { reasoningEffort: reasoningEffort as CodexModelOptions["reasoningEffort"] }
+      ? {
+          reasoningEffort: reasoningEffort as CodexModelOptions["reasoningEffort"],
+        }
       : {}),
     ...(fastMode !== undefined ? { fastMode } : {}),
   };
@@ -113,6 +116,21 @@ export function normalizeClaudeModelOptionsWithCapabilities(
     ...(effort ? { effort: effort as ClaudeModelOptions["effort"] } : {}),
     ...(fastMode !== undefined ? { fastMode } : {}),
     ...(contextWindow !== undefined ? { contextWindow } : {}),
+  };
+  return Object.keys(nextOptions).length > 0 ? nextOptions : undefined;
+}
+
+export function normalizePiCodingAgentModelOptionsWithCapabilities(
+  caps: ModelCapabilities,
+  modelOptions: PiCodingAgentModelOptions | null | undefined,
+): PiCodingAgentModelOptions | undefined {
+  const thinkingLevel = resolveEffort(caps, modelOptions?.thinkingLevel);
+  const nextOptions: PiCodingAgentModelOptions = {
+    ...(thinkingLevel
+      ? {
+          thinkingLevel: thinkingLevel as PiCodingAgentModelOptions["thinkingLevel"],
+        }
+      : {}),
   };
   return Object.keys(nextOptions).length > 0 ? nextOptions : undefined;
 }

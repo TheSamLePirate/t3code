@@ -2510,7 +2510,7 @@ export default function ChatView(props: ChatViewProps) {
         }
       }
       const title = truncate(titleSeed);
-      const threadCreateModelSelection: ModelSelection = {
+      const threadCreateModelSelection = {
         provider: ctxSelectedProvider,
         model:
           ctxSelectedModel ||
@@ -2519,7 +2519,7 @@ export default function ChatView(props: ChatViewProps) {
         ...(ctxSelectedModelSelection.options
           ? { options: ctxSelectedModelSelection.options }
           : {}),
-      };
+      } as ModelSelection;
 
       // Auto-title from first message
       if (isFirstMessage && isServerThread) {

@@ -6,7 +6,19 @@ export const CODEX_REASONING_EFFORT_OPTIONS = ["xhigh", "high", "medium", "low"]
 export type CodexReasoningEffort = (typeof CODEX_REASONING_EFFORT_OPTIONS)[number];
 export const CLAUDE_CODE_EFFORT_OPTIONS = ["low", "medium", "high", "max", "ultrathink"] as const;
 export type ClaudeCodeEffort = (typeof CLAUDE_CODE_EFFORT_OPTIONS)[number];
-export type ProviderReasoningEffort = CodexReasoningEffort | ClaudeCodeEffort;
+export const PI_CODING_AGENT_THINKING_LEVELS = [
+  "off",
+  "minimal",
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+] as const;
+export type PiCodingAgentThinkingLevel = (typeof PI_CODING_AGENT_THINKING_LEVELS)[number];
+export type ProviderReasoningEffort =
+  | CodexReasoningEffort
+  | ClaudeCodeEffort
+  | PiCodingAgentThinkingLevel;
 
 export const CodexModelOptions = Schema.Struct({
   reasoningEffort: Schema.optional(Schema.Literals(CODEX_REASONING_EFFORT_OPTIONS)),
@@ -22,9 +34,15 @@ export const ClaudeModelOptions = Schema.Struct({
 });
 export type ClaudeModelOptions = typeof ClaudeModelOptions.Type;
 
+export const PiCodingAgentModelOptions = Schema.Struct({
+  thinkingLevel: Schema.optional(Schema.Literals(PI_CODING_AGENT_THINKING_LEVELS)),
+});
+export type PiCodingAgentModelOptions = typeof PiCodingAgentModelOptions.Type;
+
 export const ProviderModelOptions = Schema.Struct({
   codex: Schema.optional(CodexModelOptions),
   claudeAgent: Schema.optional(ClaudeModelOptions),
+  piCodingAgent: Schema.optional(PiCodingAgentModelOptions),
 });
 export type ProviderModelOptions = typeof ProviderModelOptions.Type;
 
@@ -54,6 +72,7 @@ export type ModelCapabilities = typeof ModelCapabilities.Type;
 export const DEFAULT_MODEL_BY_PROVIDER: Record<ProviderKind, string> = {
   codex: "gpt-5.4",
   claudeAgent: "claude-sonnet-4-6",
+  piCodingAgent: "anthropic/claude-opus-4-7",
 };
 
 export const DEFAULT_MODEL = DEFAULT_MODEL_BY_PROVIDER.codex;
@@ -62,6 +81,7 @@ export const DEFAULT_MODEL = DEFAULT_MODEL_BY_PROVIDER.codex;
 export const DEFAULT_GIT_TEXT_GENERATION_MODEL_BY_PROVIDER: Record<ProviderKind, string> = {
   codex: "gpt-5.4-mini",
   claudeAgent: "claude-haiku-4-5",
+  piCodingAgent: "anthropic/claude-haiku-4-5",
 };
 
 export const MODEL_SLUG_ALIASES_BY_PROVIDER: Record<ProviderKind, Record<string, string>> = {
@@ -87,6 +107,23 @@ export const MODEL_SLUG_ALIASES_BY_PROVIDER: Record<ProviderKind, Record<string,
     "claude-haiku-4.5": "claude-haiku-4-5",
     "claude-haiku-4-5-20251001": "claude-haiku-4-5",
   },
+  piCodingAgent: {
+    opus: "anthropic/claude-opus-4-7",
+    "opus-4.7": "anthropic/claude-opus-4-7",
+    "opus-4.6": "anthropic/claude-opus-4-6",
+    sonnet: "anthropic/claude-sonnet-4-6",
+    "sonnet-4.6": "anthropic/claude-sonnet-4-6",
+    haiku: "anthropic/claude-haiku-4-5",
+    "gpt-5.4": "openai-codex/gpt-5.4",
+    "gpt-5.4-mini": "openai-codex/gpt-5.4-mini",
+    "gpt-5.3-codex": "openai-codex/gpt-5.3-codex",
+    gemini: "google-antigravity/gemini-3.1-pro-high",
+    "gemini-3-flash": "google-antigravity/gemini-3-flash",
+    "gemini-3.1-pro": "google-antigravity/gemini-3.1-pro-high",
+    "gemini-3.1-pro-high": "google-antigravity/gemini-3.1-pro-high",
+    "gemini-3.1-pro-low": "google-antigravity/gemini-3.1-pro-low",
+    antigravity: "google-antigravity/gemini-3.1-pro-high",
+  },
 };
 
 // ── Provider display names ────────────────────────────────────────────
@@ -94,4 +131,5 @@ export const MODEL_SLUG_ALIASES_BY_PROVIDER: Record<ProviderKind, Record<string,
 export const PROVIDER_DISPLAY_NAMES: Record<ProviderKind, string> = {
   codex: "Codex",
   claudeAgent: "Claude",
+  piCodingAgent: "Pi",
 };

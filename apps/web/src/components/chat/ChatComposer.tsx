@@ -589,11 +589,12 @@ export const ChatComposer = memo(
     const selectedPromptEffort = composerProviderState.promptEffort;
     const selectedModelOptionsForDispatch = composerProviderState.modelOptionsForDispatch;
     const selectedModelSelection = useMemo<ModelSelection>(
-      () => ({
-        provider: selectedProvider,
-        model: selectedModel,
-        ...(selectedModelOptionsForDispatch ? { options: selectedModelOptionsForDispatch } : {}),
-      }),
+      () =>
+        ({
+          provider: selectedProvider,
+          model: selectedModel,
+          ...(selectedModelOptionsForDispatch ? { options: selectedModelOptionsForDispatch } : {}),
+        }) as ModelSelection,
       [selectedModel, selectedModelOptionsForDispatch, selectedProvider],
     );
     const selectedModelForPicker = selectedModel;
@@ -604,6 +605,8 @@ export const ChatComposer = memo(
         codex: providerStatuses.find((provider) => provider.provider === "codex")?.models ?? [],
         claudeAgent:
           providerStatuses.find((provider) => provider.provider === "claudeAgent")?.models ?? [],
+        piCodingAgent:
+          providerStatuses.find((provider) => provider.provider === "piCodingAgent")?.models ?? [],
       }),
       [providerStatuses],
     );
@@ -1359,7 +1362,9 @@ export const ChatComposer = memo(
             trigger.rangeStart,
             replacementRangeEnd,
             replacement,
-            { expectedText: snapshot.value.slice(trigger.rangeStart, replacementRangeEnd) },
+            {
+              expectedText: snapshot.value.slice(trigger.rangeStart, replacementRangeEnd),
+            },
           );
           if (applied) {
             setComposerHighlightedItemId(null);
@@ -1378,7 +1383,9 @@ export const ChatComposer = memo(
               trigger.rangeStart,
               replacementRangeEnd,
               replacement,
-              { expectedText: snapshot.value.slice(trigger.rangeStart, replacementRangeEnd) },
+              {
+                expectedText: snapshot.value.slice(trigger.rangeStart, replacementRangeEnd),
+              },
             );
             if (applied) {
               setComposerHighlightedItemId(null);
@@ -1405,7 +1412,9 @@ export const ChatComposer = memo(
             trigger.rangeStart,
             replacementRangeEnd,
             replacement,
-            { expectedText: snapshot.value.slice(trigger.rangeStart, replacementRangeEnd) },
+            {
+              expectedText: snapshot.value.slice(trigger.rangeStart, replacementRangeEnd),
+            },
           );
           if (applied) {
             setComposerHighlightedItemId(null);
@@ -1423,7 +1432,9 @@ export const ChatComposer = memo(
             trigger.rangeStart,
             replacementRangeEnd,
             replacement,
-            { expectedText: snapshot.value.slice(trigger.rangeStart, replacementRangeEnd) },
+            {
+              expectedText: snapshot.value.slice(trigger.rangeStart, replacementRangeEnd),
+            },
           );
           if (applied) {
             setComposerHighlightedItemId(null);

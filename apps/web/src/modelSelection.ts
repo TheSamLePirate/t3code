@@ -45,6 +45,14 @@ const PROVIDER_CUSTOM_MODEL_CONFIG: Record<ProviderKind, ProviderCustomModelConf
     placeholder: "your-claude-model-slug",
     example: "claude-sonnet-5-0",
   },
+  piCodingAgent: {
+    provider: "piCodingAgent",
+    title: "Pi",
+    description:
+      "Save additional Pi Coding Agent model slugs (provider/model format) for the picker and `/model` command.",
+    placeholder: "provider/model-slug",
+    example: "anthropic/claude-sonnet-5-0",
+  },
 };
 
 export const MODEL_PROVIDER_SETTINGS = Object.values(PROVIDER_CUSTOM_MODEL_CONFIG);
@@ -165,6 +173,12 @@ export function getCustomModelOptionsByProvider(
       "claudeAgent",
       selectedProvider === "claudeAgent" ? selectedModel : undefined,
     ),
+    piCodingAgent: getAppModelOptions(
+      settings,
+      providers,
+      "piCodingAgent",
+      selectedProvider === "piCodingAgent" ? selectedModel : undefined,
+    ),
   };
 }
 
@@ -196,5 +210,5 @@ export function resolveAppModelSelectionState(
     provider,
     model,
     ...(modelOptionsForDispatch ? { options: modelOptionsForDispatch } : {}),
-  };
+  } as ModelSelection;
 }

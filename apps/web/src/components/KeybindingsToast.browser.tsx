@@ -29,7 +29,12 @@ import { createAuthenticatedSessionHandlers } from "../../test/authHttpHandlers"
 import { BrowserWsRpcHarness } from "../../test/wsRpcHarness";
 
 vi.mock("../lib/gitStatusState", () => ({
-  useGitStatus: () => ({ data: null, error: null, cause: null, isPending: false }),
+  useGitStatus: () => ({
+    data: null,
+    error: null,
+    cause: null,
+    isPending: false,
+  }),
   useGitStatuses: () => new Map(),
   refreshGitStatus: () => Promise.resolve(null),
   resetGitStatusStateForTests: () => undefined,
@@ -95,10 +100,24 @@ function createBaseServerConfig(): ServerConfig {
       ...DEFAULT_SERVER_SETTINGS,
       enableAssistantStreaming: false,
       defaultThreadEnvMode: "local" as const,
-      textGenerationModelSelection: { provider: "codex" as const, model: "gpt-5.4-mini" },
+      textGenerationModelSelection: {
+        provider: "codex" as const,
+        model: "gpt-5.4-mini",
+      },
       providers: {
-        codex: { enabled: true, binaryPath: "", homePath: "", customModels: [] },
-        claudeAgent: { enabled: true, binaryPath: "", customModels: [], launchArgs: "" },
+        codex: {
+          enabled: true,
+          binaryPath: "",
+          homePath: "",
+          customModels: [],
+        },
+        claudeAgent: {
+          enabled: true,
+          binaryPath: "",
+          customModels: [],
+          launchArgs: "",
+        },
+        piCodingAgent: { enabled: true, binaryPath: "", customModels: [] },
       },
     },
   };
@@ -400,7 +419,9 @@ async function mountApp(): Promise<{ cleanup: () => Promise<void> }> {
   document.body.append(host);
 
   const router = getRouter(
-    createMemoryHistory({ initialEntries: [`/${LOCAL_ENVIRONMENT_ID}/${THREAD_ID}`] }),
+    createMemoryHistory({
+      initialEntries: [`/${LOCAL_ENVIRONMENT_ID}/${THREAD_ID}`],
+    }),
   );
 
   const screen = await render(
@@ -526,7 +547,10 @@ describe("Keybindings update toast", () => {
 
     try {
       sendServerConfigUpdatedPush([
-        { kind: "keybindings.malformed-config", message: "Expected JSON array" },
+        {
+          kind: "keybindings.malformed-config",
+          message: "Expected JSON array",
+        },
       ]);
       await waitForToast("Invalid keybindings configuration");
     } finally {

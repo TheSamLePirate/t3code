@@ -947,7 +947,11 @@ const makeWsRpcLayer = (currentSessionId: AuthSessionId) =>
               );
 
               yield* Effect.all(
-                [providerRegistry.refresh("codex"), providerRegistry.refresh("claudeAgent")],
+                [
+                  providerRegistry.refresh("codex"),
+                  providerRegistry.refresh("claudeAgent"),
+                  providerRegistry.refresh("piCodingAgent"),
+                ],
                 {
                   concurrency: "unbounded",
                   discard: true,

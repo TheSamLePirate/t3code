@@ -13,6 +13,7 @@ import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 import {
   PROVIDER_DISPLAY_NAMES,
   type DesktopUpdateChannel,
+  type ModelSelection,
   type ScopedThreadRef,
   type ProviderKind,
   type ServerProvider,
@@ -124,6 +125,12 @@ const PROVIDER_SETTINGS: readonly InstallProviderSettings[] = [
     title: "Claude",
     binaryPlaceholder: "Claude binary path",
     binaryDescription: "Path to the Claude binary",
+  },
+  {
+    provider: "piCodingAgent",
+    title: "Pi",
+    binaryPlaceholder: "Pi binary path",
+    binaryDescription: "Path to the Pi Coding Agent binary",
   },
 ] as const;
 
@@ -344,7 +351,10 @@ function AboutVersionSection() {
       ? !canCheckForUpdate(updateState)
       : isDesktopUpdateButtonDisabled(updateState);
 
-  const actionLabel: Record<string, string> = { download: "Download", install: "Install" };
+  const actionLabel: Record<string, string> = {
+    download: "Download",
+    install: "Install",
+  };
   const statusLabel: Record<string, string> = {
     checking: "Checking…",
     downloading: "Downloading…",
@@ -514,12 +524,18 @@ export function GeneralSettingsPanel() {
       settings.providers.claudeAgent.customModels.length > 0 ||
       settings.providers.claudeAgent.launchArgs !== "",
     ),
+    piCodingAgent: Boolean(
+      settings.providers.piCodingAgent.binaryPath !==
+        DEFAULT_UNIFIED_SETTINGS.providers.piCodingAgent.binaryPath ||
+      settings.providers.piCodingAgent.customModels.length > 0,
+    ),
   });
   const [customModelInputByProvider, setCustomModelInputByProvider] = useState<
     Record<ProviderKind, string>
   >({
     codex: "",
     claudeAgent: "",
+    piCodingAgent: "",
   });
   const [customModelErrorByProvider, setCustomModelErrorByProvider] = useState<
     Partial<Record<ProviderKind, string | null>>
@@ -587,7 +603,10 @@ export function GeneralSettingsPanel() {
           ...existing,
           [target]: "No available editors found.",
         }));
-        setOpeningPathByTarget((existing) => ({ ...existing, [target]: false }));
+        setOpeningPathByTarget((existing) => ({
+          ...existing,
+          [target]: false,
+        }));
         return;
       }
 
@@ -600,7 +619,10 @@ export function GeneralSettingsPanel() {
           }));
         })
         .finally(() => {
-          setOpeningPathByTarget((existing) => ({ ...existing, [target]: false }));
+          setOpeningPathByTarget((existing) => ({
+            ...existing,
+            [target]: false,
+          }));
         });
     },
     [availableEditors],
@@ -1064,7 +1086,7 @@ export function GeneralSettingsPanel() {
                           provider: textGenProvider,
                           model: textGenModel,
                           ...(nextOptions ? { options: nextOptions } : {}),
-                        },
+                        } as ModelSelection,
                       },
                       serverProviders,
                     ),
